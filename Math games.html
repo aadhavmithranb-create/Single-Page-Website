@@ -1,0 +1,1531 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MindGrid 700 — Math Mind Game</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            surface: '#0b1020',
+            card: '#121a30',
+            cardAlt: '#18223f',
+            accent: '#38bdf8',
+            accent2: '#a855f7',
+            success: '#10b981',
+            warn: '#f59e0b',
+            danger: '#ef4444',
+          },
+          boxShadow: {
+            glow: '0 0 30px rgba(56, 189, 248, 0.16)',
+            successGlow: '0 0 28px rgba(16, 185, 129, 0.28)',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #0b1020;
+      color: #f1f5f9;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .grid-bg {
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.11), transparent 36%),
+        radial-gradient(circle at 85% 20%, rgba(168, 85, 247, 0.11), transparent 38%),
+        linear-gradient(to right, rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: translateY(10px) scale(0.985); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes shakeX {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-7px); }
+      40% { transform: translateX(7px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+
+    @keyframes pulseSuccess {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45); }
+      100% { box-shadow: 0 0 0 18px rgba(16, 185, 129, 0); }
+    }
+
+    .animate-pop {
+      animation: popIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .animate-shake {
+      animation: shakeX 0.36s ease-in-out;
+    }
+
+    .animate-success-ring {
+      animation: pulseSuccess 0.65s ease-out;
+    }
+
+    /* Custom range slider */
+    input[type="range"].level-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 10px;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, #38bdf8 0%, #a855f7 100%);
+      outline: none;
+    }
+
+    input[type="range"].level-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 3px solid #38bdf8;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    input[type="range"].level-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+
+    input[type="range"].level-slider::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 3px solid #38bdf8;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="grid-bg antialiased selection:bg-sky-400/30 selection:text-sky-200">
+  <div id="app" class="min-h-screen flex flex-col justify-between max-w-4xl mx-auto px-4 py-5 sm:px-6 sm:py-7">
+    <!-- Top Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-800/90">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-sky-400 to-purple-500 flex items-center justify-center text-slate-950 font-extrabold text-lg shadow-lg">
+          ∑
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">MindGrid 700</h1>
+            <span class="text-[11px] font-mono uppercase px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/25">
+              1–700 Levels
+            </span>
+          </div>
+          <p class="text-xs text-slate-400">Progressive Math &amp; Logic Mind Challenges</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-2.5">
+        <button
+          id="btn-level-select"
+          type="button"
+          class="px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700/90 active:scale-[0.98] text-slate-200 text-xs sm:text-sm font-semibold border border-slate-700/80 transition flex items-center gap-1.5"
+          title="Choose Starting Level"
+        >
+          <span>Level Select</span>
+        </button>
+
+        <button
+          id="btn-sound-toggle"
+          type="button"
+          class="p-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700/90 active:scale-[0.98] text-slate-200 border border-slate-700/80 transition"
+          aria-label="Toggle Sound"
+          title="Toggle Sound Effects"
+        >
+          <span id="sound-icon" class="text-base leading-none">🔊</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="my-6 flex-1 flex flex-col justify-center">
+      <!-- LEVEL SELECTOR VIEW (Shown First on Load & On Demand) -->
+      <section id="selector-view" class="bg-card/95 border border-slate-800 rounded-3xl p-5 sm:p-8 shadow-glow animate-pop">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
+          <div>
+            <span class="inline-block text-xs font-semibold uppercase tracking-wider text-sky-400 mb-1">
+              Starting Level Prompt
+            </span>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+              Which level do you want to start at?
+            </h2>
+            <p class="text-sm text-slate-400 mt-1">
+              Solve a level to automatically advance to the next one, all the way to <strong class="text-slate-200">Level 700</strong>.
+            </p>
+          </div>
+          <div class="bg-slate-900/90 border border-slate-800 rounded-2xl px-4 py-3 shrink-0">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400">Highest Reached</div>
+            <div id="stat-highest-level" class="text-xl font-mono font-bold text-emerald-400">Level 1</div>
+            <div id="stat-total-solved" class="text-xs text-slate-400 mt-0.5">0 solved • 0 pts</div>
+          </div>
+        </div>
+
+        <!-- Quick Jump Presets -->
+        <div class="mb-6">
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5">
+            Quick Jump Presets
+          </label>
+          <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+            <button type="button" data-preset="1" class="preset-btn py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-sky-500/20 hover:border-sky-400/60 border border-slate-800 text-sm font-mono font-bold text-slate-200 transition active:scale-95">
+              Lv. 1
+            </button>
+            <button type="button" data-preset="50" class="preset-btn py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-sky-500/20 hover:border-sky-400/60 border border-slate-800 text-sm font-mono font-bold text-slate-200 transition active:scale-95">
+              Lv. 50
+            </button>
+            <button type="button" data-preset="100" class="preset-btn py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-sky-500/20 hover:border-sky-400/60 border border-slate-800 text-sm font-mono font-bold text-slate-200 transition active:scale-95">
+              Lv. 100
+            </button>
+            <button type="button" data-preset="250" class="preset-btn py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-sky-500/20 hover:border-sky-400/60 border border-slate-800 text-sm font-mono font-bold text-slate-200 transition active:scale-95">
+              Lv. 250
+            </button>
+            <button type="button" data-preset="500" class="preset-btn py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-sky-500/20 hover:border-sky-400/60 border border-slate-800 text-sm font-mono font-bold text-slate-200 transition active:scale-95">
+              Lv. 500
+            </button>
+            <button type="button" data-preset="continue" id="btn-preset-continue" class="preset-btn py-2.5 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-xs sm:text-sm font-bold text-emerald-300 transition active:scale-95">
+              Continue
+            </button>
+          </div>
+        </div>
+
+        <!-- Slider & Exact Level Number Input -->
+        <div class="bg-slate-900/75 border border-slate-800/90 rounded-2xl p-4 sm:p-5 mb-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div>
+              <label for="level-number-input" class="text-sm font-bold text-white">
+                Select Level (1 – 700)
+              </label>
+              <p id="selected-tier-badge" class="text-xs text-sky-300 mt-0.5">
+                Tier 1 (Levels 1–50): Foundations &amp; Missing Numbers
+              </p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs text-slate-400 font-mono">LEVEL</span>
+              <input
+                id="level-number-input"
+                type="number"
+                min="1"
+                max="700"
+                value="1"
+                class="w-24 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 focus:border-sky-400 focus:outline-none font-mono text-lg font-bold text-center text-white"
+              />
+            </div>
+          </div>
+
+          <input
+            id="level-slider"
+            type="range"
+            min="1"
+            max="700"
+            value="1"
+            class="level-slider w-full"
+          />
+          <div class="flex justify-between text-[11px] font-mono text-slate-500 mt-2">
+            <span>1</span>
+            <span>150</span>
+            <span>300</span>
+            <span>500</span>
+            <span>700</span>
+          </div>
+        </div>
+
+        <!-- Difficulty Tier Overview -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 mb-7 text-xs">
+          <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800/80">
+            <div class="font-mono font-bold text-sky-300">1–50</div>
+            <div class="text-slate-300 font-semibold mt-0.5">Basics &amp; Gaps</div>
+            <div class="text-slate-500 mt-0.5">Add, sub, mul, div, ?</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800/80">
+            <div class="font-mono font-bold text-cyan-300">51–150</div>
+            <div class="text-slate-300 font-semibold mt-0.5">Two-Step &amp; Order</div>
+            <div class="text-slate-500 mt-0.5">Brackets &amp; mixed ops</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800/80">
+            <div class="font-mono font-bold text-indigo-300">151–300</div>
+            <div class="text-slate-300 font-semibold mt-0.5">Patterns &amp; Algebra</div>
+            <div class="text-slate-500 mt-0.5">Sequences &amp; solve x</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800/80">
+            <div class="font-mono font-bold text-purple-300">301–500</div>
+            <div class="text-slate-300 font-semibold mt-0.5">Powers &amp; Equations</div>
+            <div class="text-slate-500 mt-0.5">Squares, roots, 2x ± b</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800/80 sm:col-span-2 lg:col-span-1">
+            <div class="font-mono font-bold text-amber-300">501–700</div>
+            <div class="text-slate-300 font-semibold mt-0.5">Master Mind</div>
+            <div class="text-slate-500 mt-0.5">Systems, series, logic</div>
+          </div>
+        </div>
+
+        <!-- Selector Feedback / Action -->
+        <div id="selector-message" class="hidden mb-4 px-4 py-2.5 rounded-xl text-sm font-medium"></div>
+
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <button
+            id="btn-reset-progress"
+            type="button"
+            class="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/30 transition"
+          >
+            Reset Saved Progress
+          </button>
+
+          <button
+            id="btn-start-level"
+            type="button"
+            class="px-7 py-3.5 rounded-2xl bg-gradient-to-r from-sky-400 via-cyan-400 to-purple-500 hover:brightness-110 active:scale-[0.99] text-slate-950 font-extrabold text-base shadow-lg transition flex items-center justify-center gap-2"
+          >
+            <span id="start-btn-label">Start Level 1</span>
+            <span>→</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- GAMEPLAY VIEW -->
+      <section id="game-view" class="hidden space-y-4 animate-pop">
+        <!-- HUD Bar -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+          <div class="bg-card/90 border border-slate-800 rounded-2xl px-3.5 py-2.5">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400">Current Level</div>
+            <div class="flex items-baseline gap-1.5 mt-0.5">
+              <span id="hud-level" class="text-xl sm:text-2xl font-mono font-extrabold text-sky-400">1</span>
+              <span class="text-xs font-mono text-slate-500">/ 700</span>
+            </div>
+          </div>
+
+          <div class="bg-card/90 border border-slate-800 rounded-2xl px-3.5 py-2.5">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400">Score</div>
+            <div id="hud-score" class="text-xl sm:text-2xl font-mono font-extrabold text-white mt-0.5">0</div>
+          </div>
+
+          <div class="bg-card/90 border border-slate-800 rounded-2xl px-3.5 py-2.5">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400">Streak</div>
+            <div class="flex items-center gap-1.5 mt-0.5">
+              <span id="hud-streak" class="text-xl sm:text-2xl font-mono font-extrabold text-amber-400">0</span>
+              <span class="text-sm">🔥</span>
+            </div>
+          </div>
+
+          <div class="bg-card/90 border border-slate-800 rounded-2xl px-3.5 py-2.5">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400">Level Time</div>
+            <div id="hud-timer" class="text-xl sm:text-2xl font-mono font-extrabold text-slate-200 mt-0.5">0.0s</div>
+          </div>
+        </div>
+
+        <!-- Progress bar across 700 levels -->
+        <div class="w-full h-2 rounded-full bg-slate-800/90 overflow-hidden">
+          <div id="progress-bar-fill" class="h-full bg-gradient-to-r from-sky-400 to-purple-500 transition-all duration-300" style="width: 0.14%;"></div>
+        </div>
+
+        <!-- Puzzle Card -->
+        <div id="puzzle-card" class="bg-card/95 border border-slate-800 rounded-3xl p-5 sm:p-8 shadow-glow transition">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <span id="puzzle-category" class="px-3 py-1 rounded-full text-xs font-bold bg-sky-500/15 text-sky-300 border border-sky-400/25">
+              Basic Arithmetic
+            </span>
+            <span id="puzzle-tier-label" class="text-xs font-mono text-slate-400">
+              Tier 1 • Levels 1–50
+            </span>
+          </div>
+
+          <p id="puzzle-prompt" class="text-sm sm:text-base text-slate-300 mb-3 font-medium">
+            Solve for the missing value:
+          </p>
+
+          <div id="puzzle-expression" class="bg-slate-950/90 border border-slate-800/90 rounded-2xl p-5 sm:p-7 mb-6 text-center">
+            <div class="text-2xl sm:text-4xl font-mono font-bold text-white tracking-wide break-words">
+              12 + ? = 27
+            </div>
+          </div>
+
+          <!-- Answer Form -->
+          <form id="answer-form" class="space-y-4">
+            <div class="flex flex-col sm:flex-row gap-3">
+              <input
+                id="answer-input"
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                placeholder="Type your answer..."
+                class="flex-1 px-4 py-3.5 rounded-2xl bg-slate-900 border border-slate-700 focus:border-sky-400 focus:ring-2 focus:ring-sky-400/20 focus:outline-none font-mono text-lg sm:text-xl font-bold text-white placeholder:text-slate-500 transition"
+              />
+              <button
+                id="btn-submit"
+                type="submit"
+                class="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-sky-400 to-cyan-400 hover:brightness-110 active:scale-[0.98] text-slate-950 font-extrabold text-base shadow-md transition shrink-0"
+              >
+                Submit Answer
+              </button>
+            </div>
+          </form>
+
+          <!-- Feedback & Hint Box -->
+          <div id="feedback-box" class="hidden mt-4 px-4 py-3 rounded-2xl text-sm font-semibold border"></div>
+          <div id="hint-box" class="hidden mt-3 px-4 py-3 rounded-2xl text-xs sm:text-sm bg-amber-500/10 border border-amber-400/30 text-amber-200"></div>
+
+          <!-- Action Controls -->
+          <div class="mt-6 pt-5 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <button
+                id="btn-hint"
+                type="button"
+                class="px-4 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 active:scale-95 text-amber-300 border border-amber-400/30 text-xs sm:text-sm font-bold transition flex items-center gap-1.5"
+              >
+                <span>💡 Hint</span>
+                <span class="font-mono text-[11px] opacity-80">(-15 pts)</span>
+              </button>
+
+              <button
+                id="btn-skip"
+                type="button"
+                class="px-4 py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 active:scale-95 text-slate-300 border border-slate-700/80 text-xs sm:text-sm font-semibold transition"
+              >
+                Skip Level →
+              </button>
+            </div>
+
+            <button
+              id="btn-next-manual"
+              type="button"
+              class="hidden px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-extrabold text-sm transition"
+            >
+              Next Level →
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="pt-4 border-t border-slate-800/70 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+      <span>Press <kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">Enter</kbd> to submit answers</span>
+      <span>Progress auto-saved locally • Levels 1 to 700</span>
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // =========================================================================
+      // 1. CONSTANTS & STORAGE STATE
+      // =========================================================================
+      const MIN_LEVEL = 1;
+      const MAX_LEVEL = 700;
+      const STORAGE_KEY = 'mindgrid_700_state_v1';
+
+      const defaultState = {
+        currentLevel: 1,
+        highestLevel: 1,
+        solvedCount: 0,
+        score: 0,
+        streak: 0,
+        soundEnabled: true,
+      };
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return { ...defaultState };
+          const parsed = JSON.parse(raw);
+          return {
+            currentLevel: clampLevel(parsed.currentLevel ?? 1),
+            highestLevel: clampLevel(parsed.highestLevel ?? 1),
+            solvedCount: Math.max(0, Number(parsed.solvedCount) || 0),
+            score: Math.max(0, Number(parsed.score) || 0),
+            streak: Math.max(0, Number(parsed.streak) || 0),
+            soundEnabled: parsed.soundEnabled !== false,
+          };
+        } catch (err) {
+          return { ...defaultState };
+        }
+      }
+
+      function saveState(state) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          // Ignore storage quota or private mode errors
+        }
+      }
+
+      function clampLevel(val) {
+        const n = Math.floor(Number(val));
+        if (!Number.isFinite(n)) return MIN_LEVEL;
+        return Math.min(MAX_LEVEL, Math.max(MIN_LEVEL, n));
+      }
+
+      let state = loadState();
+
+      // Runtime session variables for active puzzle
+      let activePuzzle = null;
+      let levelStartTime = 0;
+      let timerInterval = null;
+      let hintUsedForLevel = false;
+      let advanceTimeout = null;
+      let isAdvancing = false;
+
+      // =========================================================================
+      // 2. WEB AUDIO SOUND EFFECTS (NO EXTERNAL AUDIO FILES)
+      // =========================================================================
+      let audioCtx = null;
+
+      function getAudioContext() {
+        if (!state.soundEnabled) return null;
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return null;
+          if (!audioCtx) {
+            audioCtx = new Ctx();
+          }
+          if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+          return audioCtx;
+        } catch (err) {
+          return null;
+        }
+      }
+
+      function playTone(freq, duration = 0.14, type = 'sine', gainPeak = 0.12, delay = 0) {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        try {
+          const start = ctx.currentTime + delay;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, start);
+
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.exponentialRampToValueAtTime(gainPeak, start + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc.start(start);
+          osc.stop(start + duration + 0.02);
+        } catch (err) {
+          // Ignore Web Audio errors on restricted devices
+        }
+      }
+
+      function sfxCorrect() {
+        playTone(523.25, 0.11, 'triangle', 0.13, 0);
+        playTone(659.25, 0.11, 'triangle', 0.13, 0.08);
+        playTone(783.99, 0.22, 'triangle', 0.15, 0.16);
+      }
+
+      function sfxWrong() {
+        playTone(210, 0.16, 'sawtooth', 0.09, 0);
+        playTone(165, 0.2, 'sawtooth', 0.09, 0.11);
+      }
+
+      function sfxHint() {
+        playTone(587.33, 0.1, 'sine', 0.09, 0);
+        playTone(880, 0.14, 'sine', 0.09, 0.07);
+      }
+
+      function sfxClick() {
+        playTone(440, 0.06, 'sine', 0.06, 0);
+      }
+
+      // =========================================================================
+      // 3. DETERMINISTIC PRNG & 700-LEVEL MATH PUZZLE GENERATOR
+      // =========================================================================
+      /**
+       * Mulberry32 deterministic PRNG seeded by level number so every level (1..700)
+       * consistently generates a reproducible, solvable challenge.
+       */
+      function createRng(seed) {
+        let a = (seed * 2654435761) >>> 0;
+        return function rand() {
+          a |= 0;
+          a = (a + 0x6d2b79f5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function randInt(rng, min, max) {
+        const lo = Math.ceil(min);
+        const hi = Math.floor(max);
+        return Math.floor(rng() * (hi - lo + 1)) + lo;
+      }
+
+      function pick(rng, arr) {
+        return arr[Math.floor(rng() * arr.length)];
+      }
+
+      function getTierInfo(level) {
+        if (level <= 50) {
+          return {
+            tierNumber: 1,
+            rangeLabel: 'Levels 1–50',
+            name: 'Foundations & Missing Numbers',
+            shortDesc: 'Tier 1 (Levels 1–50): Basic Arithmetic & Missing Numbers',
+          };
+        }
+        if (level <= 150) {
+          return {
+            tierNumber: 2,
+            rangeLabel: 'Levels 51–150',
+            name: 'Two-Step & Order of Operations',
+            shortDesc: 'Tier 2 (Levels 51–150): Two-Step Operations & Order of Operations',
+          };
+        }
+        if (level <= 300) {
+          return {
+            tierNumber: 3,
+            rangeLabel: 'Levels 151–300',
+            name: 'Sequences & Algebra Basics',
+            shortDesc: 'Tier 3 (Levels 151–300): Number Sequences & Linear Equations',
+          };
+        }
+        if (level <= 500) {
+          return {
+            tierNumber: 4,
+            rangeLabel: 'Levels 301–500',
+            name: 'Powers, Roots & Multi-Step Math',
+            shortDesc: 'Tier 4 (Levels 301–500): Squares, Roots, Mental Tricks & Equations',
+          };
+        }
+        return {
+          tierNumber: 5,
+          rangeLabel: 'Levels 501–700',
+          name: 'Master Mind & Logic Series',
+          shortDesc: 'Tier 5 (Levels 501–700): Advanced Equations, Series & Mind Puzzles',
+        };
+      }
+
+      /**
+       * Generates a unique, unambiguous integer-answer math puzzle for any level 1..700.
+       */
+      function generatePuzzleForLevel(rawLevel) {
+        const level = clampLevel(rawLevel);
+        const rng = createRng(level);
+        const tier = getTierInfo(level);
+
+        // Progress ratio within current tier (0.0 -> 1.0)
+        if (level <= 50) {
+          const p = (level - 1) / 49;
+          const maxAdd = Math.round(18 + p * 82);
+          const maxMul = Math.round(6 + p * 9);
+          const mode = level % 4;
+
+          if (mode === 1) {
+            const a = randInt(rng, 4, maxAdd);
+            const b = randInt(rng, 4, maxAdd);
+            const missingSecond = rng() < 0.5;
+            if (missingSecond) {
+              return {
+                level,
+                tier,
+                category: 'Missing Addend',
+                prompt: 'Find the number that replaces ?:',
+                expression: `${a} + ? = ${a + b}`,
+                answer: b,
+                hint: `Subtract ${a} from ${a + b} to find the missing value.`,
+              };
+            }
+            return {
+              level,
+              tier,
+              category: 'Addition Sprint',
+              prompt: 'Calculate the sum:',
+              expression: `${a} + ${b} = ?`,
+              answer: a + b,
+              hint: `Try breaking ${b} into tens and ones: ${a} + ${b}.`,
+            };
+          }
+
+          if (mode === 2) {
+            const ans = randInt(rng, 3, maxAdd);
+            const sub = randInt(rng, 2, Math.max(4, Math.floor(maxAdd * 0.7)));
+            const total = ans + sub;
+            if (rng() < 0.55) {
+              return {
+                level,
+                tier,
+                category: 'Subtraction Mind',
+                prompt: 'Compute the difference:',
+                expression: `${total} − ${sub} = ?`,
+                answer: ans,
+                hint: `Count up from ${sub} to ${total}.`,
+              };
+            }
+            return {
+              level,
+              tier,
+              category: 'Missing Number',
+              prompt: 'What number makes this true?',
+              expression: `? − ${sub} = ${ans}`,
+              answer: total,
+              hint: `Add ${sub} and ${ans} together.`,
+            };
+          }
+
+          if (mode === 3) {
+            const a = randInt(rng, 2, maxMul);
+            const b = randInt(rng, 2, Math.min(12, maxMul + 2));
+            return {
+              level,
+              tier,
+              category: 'Multiplication',
+              prompt: 'Multiply carefully:',
+              expression: `${a} × ${b} = ?`,
+              answer: a * b,
+              hint: `Think of ${a} added to itself ${b} times (${a} × ${b}).`,
+            };
+          }
+
+          // mode === 0: clean division
+          const divisor = randInt(rng, 2, Math.min(12, maxMul + 1));
+          const quotient = randInt(rng, 2, maxMul + 2);
+          const dividend = divisor * quotient;
+          return {
+            level,
+            tier,
+            category: 'Division',
+            prompt: 'Find the exact quotient:',
+            expression: `${dividend} ÷ ${divisor} = ?`,
+            answer: quotient,
+            hint: `Ask yourself: ${divisor} times what equals ${dividend}?`,
+          };
+        }
+
+        if (level <= 150) {
+          const p = (level - 51) / 99;
+          const scale = 1 + p * 2.2;
+          const variant = level % 4;
+
+          if (variant === 1) {
+            // a + b * c
+            const a = randInt(rng, 6, Math.round(45 * scale));
+            const b = randInt(rng, 2, Math.round(11 + p * 6));
+            const c = randInt(rng, 2, Math.round(10 + p * 6));
+            return {
+              level,
+              tier,
+              category: 'Order of Operations',
+              prompt: 'Multiply before adding:',
+              expression: `${a} + ${b} × ${c} = ?`,
+              answer: a + b * c,
+              hint: `First compute ${b} × ${c} = ${b * c}, then add ${a}.`,
+            };
+          }
+
+          if (variant === 2) {
+            // (a + b) * c or (a - b) * c
+            const c = randInt(rng, 2, Math.round(9 + p * 6));
+            const useAdd = rng() < 0.55;
+            if (useAdd) {
+              const a = randInt(rng, 3, Math.round(25 * scale));
+              const b = randInt(rng, 2, Math.round(20 * scale));
+              return {
+                level,
+                tier,
+                category: 'Brackets First',
+                prompt: 'Evaluate inside the parentheses first:',
+                expression: `(${a} + ${b}) × ${c} = ?`,
+                answer: (a + b) * c,
+                hint: `Add ${a} + ${b} = ${a + b} first, then multiply by ${c}.`,
+              };
+            }
+            const b = randInt(rng, 2, Math.round(18 * scale));
+            const a = b + randInt(rng, 3, Math.round(24 * scale));
+            return {
+              level,
+              tier,
+              category: 'Brackets First',
+              prompt: 'Solve inside the parentheses first:',
+              expression: `(${a} − ${b}) × ${c} = ?`,
+              answer: (a - b) * c,
+              hint: `Subtract ${a} − ${b} = ${a - b} first, then multiply by ${c}.`,
+            };
+          }
+
+          if (variant === 3) {
+            // a * b - d
+            const a = randInt(rng, 4, Math.round(14 + p * 10));
+            const b = randInt(rng, 3, Math.round(12 + p * 8));
+            const prod = a * b;
+            const d = randInt(rng, 3, Math.max(5, Math.floor(prod * 0.6)));
+            return {
+              level,
+              tier,
+              category: 'Two-Step Arithmetic',
+              prompt: 'Follow order of operations:',
+              expression: `${a} × ${b} − ${d} = ?`,
+              answer: prod - d,
+              hint: `${a} × ${b} equals ${prod}. Now subtract ${d}.`,
+            };
+          }
+
+          // variant === 0: division + add/sub
+          const div = randInt(rng, 2, Math.round(10 + p * 6));
+          const quo = randInt(rng, 4, Math.round(18 + p * 12));
+          const extra = randInt(rng, 5, Math.round(35 * scale));
+          const add = rng() < 0.55;
+          return {
+            level,
+            tier,
+            category: 'Mixed Operations',
+            prompt: 'Divide first, then adjust:',
+            expression: add
+              ? `${div * quo} ÷ ${div} + ${extra} = ?`
+              : `${div * quo + extra} − (${div * quo} ÷ ${div}) = ?`,
+            answer: add ? quo + extra : extra,
+            hint: `${div * quo} ÷ ${div} simplifies to ${quo}.`,
+          };
+        }
+
+        if (level <= 300) {
+          const p = (level - 151) / 149;
+          const mode = level % 4;
+
+          if (mode === 1) {
+            // Arithmetic or geometric-step sequence
+            const seqType = rng() < 0.65 ? 'arith' : 'stepGrow';
+            if (seqType === 'arith') {
+              const start = randInt(rng, 3, Math.round(40 + p * 90));
+              const step = randInt(rng, 3, Math.round(14 + p * 28));
+              const terms = [0, 1, 2, 3].map((i) => start + i * step);
+              const ans = start + 4 * step;
+              return {
+                level,
+                tier,
+                category: 'Number Sequence',
+                prompt: 'Find the next number in the pattern:',
+                expression: `${terms.join(', ')}, ?`,
+                answer: ans,
+                hint: `Each term increases by a constant step of +${step}.`,
+              };
+            }
+            const start = randInt(rng, 2, Math.round(15 + p * 25));
+            let step = randInt(rng, 2, Math.round(6 + p * 8));
+            const stepInc = randInt(rng, 1, Math.round(3 + p * 4));
+            const terms = [start];
+            let cur = start;
+            for (let i = 0; i < 3; i++) {
+              cur += step;
+              terms.push(cur);
+              step += stepInc;
+            }
+            const ans = cur + step;
+            return {
+              level,
+              tier,
+              category: 'Growing Gap Series',
+              prompt: 'Spot how the gap changes and find the next term:',
+              expression: `${terms.join(', ')}, ?`,
+              answer: ans,
+              hint: `The difference between consecutive terms increases by +${stepInc} each time.`,
+            };
+          }
+
+          if (mode === 2) {
+            // Linear equation: a*x + b = c
+            const a = randInt(rng, 2, Math.round(7 + p * 8));
+            const x = randInt(rng, 3, Math.round(20 + p * 30));
+            const b = randInt(rng, 4, Math.round(35 + p * 60));
+            const c = a * x + b;
+            return {
+              level,
+              tier,
+              category: 'Algebra Basics',
+              prompt: 'Solve for x:',
+              expression: `${a}x + ${b} = ${c}   →   x = ?`,
+              answer: x,
+              hint: `Subtract ${b} from ${c} to get ${a * x}, then divide by ${a}.`,
+            };
+          }
+
+          if (mode === 3) {
+            // Linear equation with subtraction: a*x - b = c
+            const a = randInt(rng, 2, Math.round(8 + p * 8));
+            const x = randInt(rng, 4, Math.round(22 + p * 28));
+            const b = randInt(rng, 3, Math.round(30 + p * 50));
+            const c = a * x - b;
+            return {
+              level,
+              tier,
+              category: 'Solve for x',
+              prompt: 'Find the value of x:',
+              expression: `${a}x − ${b} = ${c}   →   x = ?`,
+              answer: x,
+              hint: `Add ${b} to ${c} to get ${a * x}, then divide by ${a}.`,
+            };
+          }
+
+          // mode === 0: ratio / balance puzzle
+          const mult = randInt(rng, 2, Math.round(6 + p * 6));
+          const val = randInt(rng, 5, Math.round(24 + p * 26));
+          const offset = randInt(rng, 4, Math.round(25 + p * 40));
+          return {
+            level,
+            tier,
+            category: 'Balance Equation',
+            prompt: 'Find the missing value n:',
+            expression: `${mult} × (n + ${offset}) = ${mult * (val + offset)}`,
+            answer: val,
+            hint: `Divide both sides by ${mult} first: n + ${offset} = ${val + offset}.`,
+          };
+        }
+
+        if (level <= 500) {
+          const p = (level - 301) / 199;
+          const mode = level % 4;
+
+          if (mode === 1) {
+            // Squares & square roots
+            if (rng() < 0.5) {
+              const base = randInt(rng, 11, Math.round(24 + p * 18));
+              const add = randInt(rng, 5, Math.round(60 + p * 120));
+              return {
+                level,
+                tier,
+                category: 'Squares & Mental Math',
+                prompt: 'Compute the value:',
+                expression: `${base}² + ${add} = ?`,
+                answer: base * base + add,
+                hint: `${base}² is ${base} × ${base} = ${base * base}. Now add ${add}.`,
+              };
+            }
+            const root = randInt(rng, 8, Math.round(22 + p * 18));
+            const sq = root * root;
+            const mult = randInt(rng, 2, Math.round(6 + p * 6));
+            return {
+              level,
+              tier,
+              category: 'Square Roots',
+              prompt: 'Simplify the expression:',
+              expression: `${mult} × √${sq} = ?`,
+              answer: mult * root,
+              hint: `√${sq} equals ${root}. Multiply ${mult} × ${root}.`,
+            };
+          }
+
+          if (mode === 2) {
+            // Multi-step equation with x on one side and parentheses
+            const a = randInt(rng, 2, Math.round(6 + p * 6));
+            const b = randInt(rng, 2, Math.round(12 + p * 12));
+            const x = randInt(rng, 4, Math.round(25 + p * 35));
+            const c = randInt(rng, 5, Math.round(45 + p * 75));
+            const total = a * (x + b) + c;
+            return {
+              level,
+              tier,
+              category: 'Multi-Step Algebra',
+              prompt: 'Solve for x:',
+              expression: `${a}(x + ${b}) + ${c} = ${total}   →   x = ?`,
+              answer: x,
+              hint: `Subtract ${c} from ${total}, divide by ${a}, then subtract ${b}.`,
+            };
+          }
+
+          if (mode === 3) {
+            // Percentage of a clean multiple
+            const pctChoices = [10, 15, 20, 25, 30, 40, 50, 75];
+            const pct = pick(rng, pctChoices);
+            const step = pct === 15 ? 20 : pct === 25 ? 4 : pct === 75 ? 4 : 10;
+            const base = randInt(rng, 2, Math.round(18 + p * 22)) * step;
+            const ans = (base * pct) / 100;
+            return {
+              level,
+              tier,
+              category: 'Percentage Mind',
+              prompt: 'Calculate the percentage:',
+              expression: `${pct}% of ${base} = ?`,
+              answer: ans,
+              hint: `10% of ${base} is ${base / 10}. Scale up to ${pct}%.`,
+            };
+          }
+
+          // mode === 0: 2^k + linear adjustment
+          const exp = randInt(rng, 4, Math.round(7 + p * 3));
+          const powVal = Math.pow(2, exp);
+          const diff = randInt(rng, 5, Math.round(50 + p * 90));
+          return {
+            level,
+            tier,
+            category: 'Powers of Two',
+            prompt: 'Evaluate carefully:',
+            expression: `2^${exp} − ${diff} = ?`,
+            answer: powVal - diff,
+            hint: `2^${exp} equals ${powVal}. Subtract ${diff}.`,
+          };
+        }
+
+        // Tier 5: Levels 501 - 700 (Master Mind & Logic Series)
+        const p = (level - 501) / 199;
+        const mode = level % 5;
+
+        if (mode === 1) {
+          // Two-variable linear system: x + y = S, x - y = D -> find x or y
+          const y = randInt(rng, 4, Math.round(25 + p * 35));
+          const x = y + randInt(rng, 3, Math.round(25 + p * 35));
+          const askX = rng() < 0.5;
+          return {
+            level,
+            tier,
+            category: 'System Mind Puzzle',
+            prompt: askX ? 'Two numbers satisfy both clues. Find x:' : 'Two numbers satisfy both clues. Find y:',
+            expression: `x + y = ${x + y}   |   x − y = ${x - y}   →   ${askX ? 'x' : 'y'} = ?`,
+            answer: askX ? x : y,
+            hint: askX
+              ? `Add the two equations together: 2x = ${(x + y) + (x - y)}.`
+              : `Subtract the second equation from the first: 2y = ${(x + y) - (x - y)}.`,
+          };
+        }
+
+        if (mode === 2) {
+          // Multiplicative + additive series: next = prev * m + c
+          const m = randInt(rng, 2, 3);
+          const c = randInt(rng, 1, Math.round(8 + p * 12));
+          let cur = randInt(rng, 2, Math.round(8 + p * 10));
+          const seq = [cur];
+          for (let i = 0; i < 3; i++) {
+            cur = cur * m + c;
+            seq.push(cur);
+          }
+          const ans = cur * m + c;
+          return {
+            level,
+            tier,
+            category: 'Rule Series',
+            prompt: 'Deduce the rule and find the next term:',
+            expression: `${seq.join(', ')}, ?`,
+            answer: ans,
+            hint: `Each term is multiplied by ${m}, then ${c} is added.`,
+          };
+        }
+
+        if (mode === 3) {
+          // Equation with x on both sides: a*x + b = d*x + e
+          const d = randInt(rng, 2, Math.round(5 + p * 5));
+          const a = d + randInt(rng, 2, Math.round(4 + p * 5));
+          const x = randInt(rng, 5, Math.round(24 + p * 30));
+          const e = randInt(rng, 6, Math.round(40 + p * 60));
+          const b = d * x + e - a * x;
+          return {
+            level,
+            tier,
+            category: 'Both-Sides Algebra',
+            prompt: 'Collect x terms and solve for x:',
+            expression: `${a}x ${b >= 0 ? `+ ${b}` : `− ${Math.abs(b)}`} = ${d}x + ${e}   →   x = ?`,
+            answer: x,
+            hint: `Subtract ${d}x from both sides to get ${a - d}x on the left.`,
+          };
+        }
+
+        if (mode === 4) {
+          // Square + cube root / arithmetic challenge
+          const cRoot = randInt(rng, 3, Math.round(6 + p * 4));
+          const cube = Math.pow(cRoot, 3);
+          const sRoot = randInt(rng, 6, Math.round(16 + p * 14));
+          const sq = sRoot * sRoot;
+          const bonus = randInt(rng, 10, Math.round(60 + p * 90));
+          return {
+            level,
+            tier,
+            category: 'Roots & Powers',
+            prompt: 'Evaluate the master expression:',
+            expression: `∛${cube} + √${sq} + ${bonus} = ?`,
+            answer: cRoot + sRoot + bonus,
+            hint: `∛${cube} = ${cRoot} and √${sq} = ${sRoot}. Add ${bonus} at the end.`,
+          };
+        }
+
+        // mode === 0: Chain arithmetic / operator deduction
+        const start = randInt(rng, 10, Math.round(60 + p * 90));
+        const m = randInt(rng, 2, Math.round(5 + p * 5));
+        const sub = randInt(rng, 6, Math.round(40 + p * 60));
+        const div = pick(rng, [2, 3, 4, 5]);
+        const target = Math.round(((start * m - sub) / div) * div);
+        const adjustedStart = Math.round((target + sub) / m);
+        const finalAns = (adjustedStart * m - sub) / div;
+        return {
+          level,
+          tier,
+          category: 'Chain Mind Challenge',
+          prompt: 'Follow every step in order:',
+          expression: `Start with ${adjustedStart} → ×${m} → −${sub} → ÷${div} = ?`,
+          answer: finalAns,
+          hint: `First compute ${adjustedStart} × ${m} − ${sub} = ${finalAns * div}, then divide by ${div}.`,
+        };
+      }
+
+      // =========================================================================
+      // 4. DOM REFERENCES & UI HELPERS
+      // =========================================================================
+      const dom = {
+        btnLevelSelect: document.getElementById('btn-level-select'),
+        btnSoundToggle: document.getElementById('btn-sound-toggle'),
+        soundIcon: document.getElementById('sound-icon'),
+
+        selectorView: document.getElementById('selector-view'),
+        statHighestLevel: document.getElementById('stat-highest-level'),
+        statTotalSolved: document.getElementById('stat-total-solved'),
+        levelNumberInput: document.getElementById('level-number-input'),
+        levelSlider: document.getElementById('level-slider'),
+        selectedTierBadge: document.getElementById('selected-tier-badge'),
+        selectorMessage: document.getElementById('selector-message'),
+        btnStartLevel: document.getElementById('btn-start-level'),
+        startBtnLabel: document.getElementById('start-btn-label'),
+        btnPresetContinue: document.getElementById('btn-preset-continue'),
+        btnResetProgress: document.getElementById('btn-reset-progress'),
+
+        gameView: document.getElementById('game-view'),
+        hudLevel: document.getElementById('hud-level'),
+        hudScore: document.getElementById('hud-score'),
+        hudStreak: document.getElementById('hud-streak'),
+        hudTimer: document.getElementById('hud-timer'),
+        progressBarFill: document.getElementById('progress-bar-fill'),
+
+        puzzleCard: document.getElementById('puzzle-card'),
+        puzzleCategory: document.getElementById('puzzle-category'),
+        puzzleTierLabel: document.getElementById('puzzle-tier-label'),
+        puzzlePrompt: document.getElementById('puzzle-prompt'),
+        puzzleExpression: document.getElementById('puzzle-expression'),
+        answerForm: document.getElementById('answer-form'),
+        answerInput: document.getElementById('answer-input'),
+        btnSubmit: document.getElementById('btn-submit'),
+        feedbackBox: document.getElementById('feedback-box'),
+        hintBox: document.getElementById('hint-box'),
+        btnHint: document.getElementById('btn-hint'),
+        btnSkip: document.getElementById('btn-skip'),
+        btnNextManual: document.getElementById('btn-next-manual'),
+      };
+
+      function clearPendingAdvance() {
+        if (advanceTimeout) {
+          clearTimeout(advanceTimeout);
+          advanceTimeout = null;
+        }
+        isAdvancing = false;
+      }
+
+      function updateSoundButton() {
+        dom.soundIcon.textContent = state.soundEnabled ? '🔊' : '🔇';
+      }
+
+      function updateSelectorStats() {
+        dom.statHighestLevel.textContent = `Level ${state.highestLevel}`;
+        dom.statTotalSolved.textContent = `${state.solvedCount} solved • ${state.score} pts`;
+        dom.btnPresetContinue.textContent = `Lv. ${state.currentLevel}`;
+      }
+
+      function syncLevelSelectorInputs(level) {
+        const clamped = clampLevel(level);
+        dom.levelNumberInput.value = String(clamped);
+        dom.levelSlider.value = String(clamped);
+        dom.startBtnLabel.textContent = `Start Level ${clamped}`;
+        const tier = getTierInfo(clamped);
+        dom.selectedTierBadge.textContent = tier.shortDesc;
+        hideSelectorMessage();
+      }
+
+      function showSelectorMessage(msg, type = 'info') {
+        dom.selectorMessage.classList.remove(
+          'hidden',
+          'bg-sky-500/15',
+          'text-sky-200',
+          'border-sky-400/30',
+          'bg-amber-500/15',
+          'text-amber-200',
+          'border-amber-400/30'
+        );
+        if (type === 'warn') {
+          dom.selectorMessage.classList.add('bg-amber-500/15', 'text-amber-200', 'border-amber-400/30', 'border');
+        } else {
+          dom.selectorMessage.classList.add('bg-sky-500/15', 'text-sky-200', 'border-sky-400/30', 'border');
+        }
+        dom.selectorMessage.textContent = msg;
+      }
+
+      function hideSelectorMessage() {
+        dom.selectorMessage.classList.add('hidden');
+        dom.selectorMessage.textContent = '';
+      }
+
+      function showFeedback(text, kind) {
+        dom.feedbackBox.classList.remove(
+          'hidden',
+          'bg-emerald-500/15',
+          'text-emerald-200',
+          'border-emerald-400/40',
+          'bg-rose-500/15',
+          'text-rose-200',
+          'border-rose-400/40',
+          'bg-sky-500/15',
+          'text-sky-200',
+          'border-sky-400/40'
+        );
+        if (kind === 'success') {
+          dom.feedbackBox.classList.add('bg-emerald-500/15', 'text-emerald-200', 'border-emerald-400/40');
+        } else if (kind === 'error') {
+          dom.feedbackBox.classList.add('bg-rose-500/15', 'text-rose-200', 'border-rose-400/40');
+        } else {
+          dom.feedbackBox.classList.add('bg-sky-500/15', 'text-sky-200', 'border-sky-400/40');
+        }
+        dom.feedbackBox.textContent = text;
+      }
+
+      function hideFeedback() {
+        dom.feedbackBox.classList.add('hidden');
+        dom.feedbackBox.textContent = '';
+      }
+
+      function hideHint() {
+        dom.hintBox.classList.add('hidden');
+        dom.hintBox.textContent = '';
+      }
+
+      // =========================================================================
+      // 5. TIMER & HUD MANAGEMENT
+      // =========================================================================
+      function startLevelTimer() {
+        if (timerInterval) {
+          clearInterval(timerInterval);
+        }
+        levelStartTime = performance.now();
+        dom.hudTimer.textContent = '0.0s';
+        timerInterval = setInterval(() => {
+          const elapsed = (performance.now() - levelStartTime) / 1000;
+          dom.hudTimer.textContent = `${elapsed.toFixed(1)}s`;
+        }, 100);
+      }
+
+      function stopLevelTimer() {
+        if (timerInterval) {
+          clearInterval(timerInterval);
+          timerInterval = null;
+        }
+      }
+
+      function updateHud() {
+        dom.hudLevel.textContent = String(state.currentLevel);
+        dom.hudScore.textContent = String(state.score);
+        dom.hudStreak.textContent = String(state.streak);
+        const pct = (state.currentLevel / MAX_LEVEL) * 100;
+        dom.progressBarFill.style.width = `${Math.max(0.2, pct)}%`;
+      }
+
+      // =========================================================================
+      // 6. VIEW & LEVEL PROGRESSION LOGIC
+      // =========================================================================
+      function openLevelSelector() {
+        clearPendingAdvance();
+        stopLevelTimer();
+        dom.gameView.classList.add('hidden');
+        dom.selectorView.classList.remove('hidden');
+        updateSelectorStats();
+        syncLevelSelectorInputs(state.currentLevel);
+        dom.levelNumberInput.focus();
+      }
+
+      function loadLevel(levelNum) {
+        clearPendingAdvance();
+        const targetLevel = clampLevel(levelNum);
+        state.currentLevel = targetLevel;
+        if (targetLevel > state.highestLevel) {
+          state.highestLevel = targetLevel;
+        }
+        saveState(state);
+
+        hintUsedForLevel = false;
+        activePuzzle = generatePuzzleForLevel(targetLevel);
+
+        dom.selectorView.classList.add('hidden');
+        dom.gameView.classList.remove('hidden');
+
+        updateHud();
+        hideFeedback();
+        hideHint();
+
+        dom.btnNextManual.classList.add('hidden');
+        dom.btnHint.disabled = false;
+        dom.btnHint.classList.remove('opacity-50', 'cursor-not-allowed');
+        dom.answerInput.disabled = false;
+        dom.btnSubmit.disabled = false;
+        dom.answerInput.value = '';
+
+        dom.puzzleCategory.textContent = activePuzzle.category;
+        dom.puzzleTierLabel.textContent = `Tier ${activePuzzle.tier.tierNumber} • ${activePuzzle.tier.rangeLabel}`;
+        dom.puzzlePrompt.textContent = activePuzzle.prompt;
+        dom.puzzleExpression.innerHTML = `<div class="text-2xl sm:text-4xl font-mono font-bold text-white tracking-wide break-words">${escapeHtml(activePuzzle.expression)}</div>`;
+
+        dom.puzzleCard.classList.remove('animate-pop', 'animate-shake', 'animate-success-ring');
+        void dom.puzzleCard.offsetWidth;
+        dom.puzzleCard.classList.add('animate-pop');
+
+        startLevelTimer();
+        setTimeout(() => {
+          dom.answerInput.focus();
+        }, 30);
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function advanceToNextLevel(fromSkip = false) {
+        if (isAdvancing) return;
+        isAdvancing = true;
+        stopLevelTimer();
+
+        if (state.currentLevel >= MAX_LEVEL) {
+          // Completed Level 700!
+          sfxCorrect();
+          dom.answerInput.disabled = true;
+          dom.btnSubmit.disabled = true;
+          dom.btnNextManual.classList.add('hidden');
+          showFeedback(
+            `🏆 Incredible! You reached and solved Level ${MAX_LEVEL}! Choose any level from 1–700 in Level Select to replay or practice.`,
+            'success'
+          );
+          isAdvancing = false;
+          return;
+        }
+
+        const nextLvl = state.currentLevel + 1;
+        state.currentLevel = nextLvl;
+        if (nextLvl > state.highestLevel) {
+          state.highestLevel = nextLvl;
+        }
+        saveState(state);
+
+        const delay = fromSkip ? 220 : 850;
+        advanceTimeout = setTimeout(() => {
+          loadLevel(nextLvl);
+        }, delay);
+      }
+
+      function handleAnswerSubmit(e) {
+        e.preventDefault();
+        if (!activePuzzle || isAdvancing) return;
+
+        const raw = dom.answerInput.value.trim();
+        if (!raw) {
+          dom.puzzleCard.classList.remove('animate-shake');
+          void dom.puzzleCard.offsetWidth;
+          dom.puzzleCard.classList.add('animate-shake');
+          showFeedback('Please enter a numeric answer first.', 'error');
+          sfxWrong();
+          dom.answerInput.focus();
+          return;
+        }
+
+        // Parse numeric answer (supporting optional leading +/- and spaces)
+        const normalized = raw.replace(/\s+/g, '').replace(/,/g, '');
+        const parsed = Number(normalized);
+
+        if (!Number.isFinite(parsed)) {
+          dom.puzzleCard.classList.remove('animate-shake');
+          void dom.puzzleCard.offsetWidth;
+          dom.puzzleCard.classList.add('animate-shake');
+          showFeedback('Enter a valid number (for example: 42 or -7).', 'error');
+          sfxWrong();
+          return;
+        }
+
+        const isCorrect = Math.abs(parsed - activePuzzle.answer) < 1e-6;
+
+        if (isCorrect) {
+          stopLevelTimer();
+          const elapsedSec = (performance.now() - levelStartTime) / 1000;
+          const speedBonus = elapsedSec < 8 ? 15 : elapsedSec < 18 ? 8 : 0;
+          const hintPenalty = hintUsedForLevel ? 15 : 0;
+          const basePoints = 20 + activePuzzle.tier.tierNumber * 5;
+          const earned = Math.max(5, basePoints + state.streak * 3 + speedBonus - hintPenalty);
+
+          state.streak += 1;
+          state.solvedCount += 1;
+          state.score += earned;
+          saveState(state);
+          updateHud();
+
+          sfxCorrect();
+          dom.answerInput.disabled = true;
+          dom.btnSubmit.disabled = true;
+          dom.puzzleCard.classList.remove('animate-shake');
+          void dom.puzzleCard.offsetWidth;
+          dom.puzzleCard.classList.add('animate-success-ring');
+
+          if (state.currentLevel < MAX_LEVEL) {
+            showFeedback(
+              `✓ Correct! +${earned} pts (${elapsedSec.toFixed(1)}s) — Advancing to Level ${state.currentLevel + 1}...`,
+              'success'
+            );
+            dom.btnNextManual.classList.remove('hidden');
+            advanceToNextLevel(false);
+          } else {
+            showFeedback(
+              `🏆 Level 700 Solved! +${earned} pts! You conquered the final level!`,
+              'success'
+            );
+          }
+        } else {
+          state.streak = 0;
+          saveState(state);
+          updateHud();
+
+          sfxWrong();
+          dom.puzzleCard.classList.remove('animate-shake');
+          void dom.puzzleCard.offsetWidth;
+          dom.puzzleCard.classList.add('animate-shake');
+          showFeedback(`Not quite (${raw}). Streak reset — try again or use a Hint!`, 'error');
+          dom.answerInput.select();
+        }
+      }
+
+      // =========================================================================
+      // 7. EVENT LISTENERS
+      // =========================================================================
+      dom.btnLevelSelect.addEventListener('click', () => {
+        sfxClick();
+        openLevelSelector();
+      });
+
+      dom.btnSoundToggle.addEventListener('click', () => {
+        state.soundEnabled = !state.soundEnabled;
+        saveState(state);
+        updateSoundButton();
+        if (state.soundEnabled) {
+          sfxClick();
+        }
+      });
+
+      dom.levelSlider.addEventListener('input', () => {
+        syncLevelSelectorInputs(dom.levelSlider.value);
+      });
+
+      dom.levelNumberInput.addEventListener('input', () => {
+        const val = Number(dom.levelNumberInput.value);
+        if (Number.isFinite(val) && val >= MIN_LEVEL && val <= MAX_LEVEL) {
+          dom.levelSlider.value = String(Math.floor(val));
+          dom.startBtnLabel.textContent = `Start Level ${Math.floor(val)}`;
+          dom.selectedTierBadge.textContent = getTierInfo(Math.floor(val)).shortDesc;
+          hideSelectorMessage();
+        }
+      });
+
+      dom.levelNumberInput.addEventListener('change', () => {
+        const raw = Number(dom.levelNumberInput.value);
+        if (!Number.isFinite(raw) || raw < MIN_LEVEL || raw > MAX_LEVEL) {
+          showSelectorMessage(`Levels span from ${MIN_LEVEL} to ${MAX_LEVEL}. Clamped to valid range.`, 'warn');
+        }
+        syncLevelSelectorInputs(raw);
+      });
+
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          sfxClick();
+          const preset = btn.getAttribute('data-preset');
+          if (preset === 'continue') {
+            syncLevelSelectorInputs(state.currentLevel);
+          } else {
+            syncLevelSelectorInputs(Number(preset));
+          }
+        });
+      });
+
+      dom.btnStartLevel.addEventListener('click', () => {
+        sfxClick();
+        const chosen = clampLevel(dom.levelNumberInput.value);
+        loadLevel(chosen);
+      });
+
+      dom.btnResetProgress.addEventListener('click', () => {
+        sfxClick();
+        state = {
+          ...defaultState,
+          soundEnabled: state.soundEnabled,
+        };
+        saveState(state);
+        updateSelectorStats();
+        syncLevelSelectorInputs(1);
+        showSelectorMessage('Saved progress reset to Level 1.', 'info');
+      });
+
+      dom.answerForm.addEventListener('submit', handleAnswerSubmit);
+
+      dom.btnHint.addEventListener('click', () => {
+        if (!activePuzzle || isAdvancing) return;
+        sfxHint();
+        if (!hintUsedForLevel) {
+          hintUsedForLevel = true;
+          state.score = Math.max(0, state.score - 15);
+          saveState(state);
+          updateHud();
+        }
+        dom.hintBox.classList.remove('hidden');
+        dom.hintBox.textContent = `💡 Hint: ${activePuzzle.hint}`;
+        dom.answerInput.focus();
+      });
+
+      dom.btnSkip.addEventListener('click', () => {
+        if (!activePuzzle || isAdvancing) return;
+        sfxClick();
+        state.streak = 0;
+        saveState(state);
+        updateHud();
+        if (state.currentLevel >= MAX_LEVEL) {
+          showFeedback('You are already at Level 700!', 'info');
+          return;
+        }
+        showFeedback(`Skipped Level ${state.currentLevel}. Moving to Level ${state.currentLevel + 1}...`, 'info');
+        advanceToNextLevel(true);
+      });
+
+      dom.btnNextManual.addEventListener('click', () => {
+        sfxClick();
+        clearPendingAdvance();
+        if (state.currentLevel < MAX_LEVEL) {
+          loadLevel(state.currentLevel + 1);
+        }
+      });
+
+      // Initialize app on load, presenting the starting level prompt first
+      window.addEventListener('DOMContentLoaded', () => {
+        updateSoundButton();
+        updateSelectorStats();
+        syncLevelSelectorInputs(state.currentLevel);
+        dom.selectorView.classList.remove('hidden');
+        dom.gameView.classList.add('hidden');
+      });
+    })();
+  </script>
+</body>
+</html>
